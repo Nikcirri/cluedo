@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Taccuino del Detective</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Taccuino">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600&display=swap">
+<meta name="theme-color" content="#e9eef0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f181d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+/* Layout: one-screen notebook. Sticky toolbar on top, mark picker at the bottom, grid of cards × players in between. */
+:root {
+  --bg: #e9eef0;
+  --sheet: #f8fbfb;
+  --ink: #17262e;
+  --muted: #5d6f78;
+  --line: #cfdadf;
+  --head: #dfe7ea;
+  --accent: #1f6f78;
+  --accent-ink: #ffffff;
+  --yes: #1d7a4a;
+  --no: #b23a3a;
+  --maybe: #b07b12;
+  --solved: #f3e3a8;
+  --struck: #9aa9b0;
+  --font-display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f181d; --sheet: #15222a; --ink: #e3ecef; --muted: #8ea1aa; --line: #263741;
+    --head: #1b2b34; --accent: #4fb3bd; --accent-ink: #082024; --yes: #4fcf8a; --no: #ef7b7b;
+    --maybe: #e8b64a; --solved: #4a4016; --struck: #5c6f78; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f181d; --sheet: #15222a; --ink: #e3ecef; --muted: #8ea1aa; --line: #263741;
+  --head: #1b2b34; --accent: #4fb3bd; --accent-ink: #082024; --yes: #4fcf8a; --no: #ef7b7b;
+  --maybe: #e8b64a; --solved: #4a4016; --struck: #5c6f78; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { padding-top: env(safe-area-inset-top, 0px); }
+body { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap {
+  max-width: 760px; margin: 0 auto;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+}
+header.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  padding-block: 10px 8px;
+}
+.bar-row { display: flex; align-items: center; gap: 8px; }
+h1 {
+  font-family: var(--font-display); font-weight: 800; font-size: 1.35rem; letter-spacing: -0.01em;
+  margin: 0; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+h1 small { font-family: var(--font-body); font-weight: 500; font-size: .75rem; color: var(--muted); margin-left: 6px; letter-spacing: 0; }
+button {
+  font: inherit; color: inherit; background: var(--sheet); border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 11px; cursor: pointer; min-height: 40px;
+}
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.icon { width: 40px; padding: 0; display: inline-grid; place-items: center; }
+button.icon svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+main { padding-block: 4px 120px; }
+.sheet { background: var(--sheet); border: 1px solid var(--line); border-radius: 14px; overflow: clip; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+col.name { width: auto; }
+col.p { width: var(--pcol, 44px); }
+thead th {
+  position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--barh, 58px)); z-index: 3;
+  background: var(--head); font-size: .72rem; font-weight: 600; color: var(--muted);
+  padding: 6px 2px; border-bottom: 1px solid var(--line); text-align: center;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+thead th:first-child { text-align: left; padding-left: 10px; }
+tr.cat td {
+  font-family: var(--font-display); font-weight: 600; font-size: .78rem; text-transform: uppercase;
+  letter-spacing: .08em; color: var(--accent); padding: 12px 10px 5px; background: var(--sheet);
+  border-bottom: 1px solid var(--line);
+}
+tr.cat td span { color: var(--muted); letter-spacing: 0; text-transform: none; font-family: var(--font-body); font-weight: 400; }
+tr.card td { border-bottom: 1px solid var(--line); height: 44px; }
+tr.card td.n {
+  padding: 0 6px 0 10px; font-size: .92rem; cursor: pointer; line-height: 1.15;
+  overflow: hidden; text-overflow: ellipsis;
+}
+tr.card td.c { border-left: 1px solid var(--line); text-align: center; cursor: pointer; padding: 0; }
+tr.card td.c:active { background: var(--head); }
+tr.card.out td.n { color: var(--struck); text-decoration: line-through; }
+tr.card.solved td { background: var(--solved); }
+tr.card.solved td.n { font-weight: 600; }
+tr.card.sus td.n::after { content: " ●"; color: var(--maybe); font-size: .7em; vertical-align: middle; }
+.m { font-weight: 700; font-size: 1.15rem; line-height: 1; display: inline-block; }
+.m.yes { color: var(--yes); } .m.no { color: var(--no); } .m.maybe { color: var(--maybe); }
+.m.n1, .m.n2 { font-family: var(--font-display); font-size: .95rem; color: var(--ink); border: 1.5px solid var(--muted); border-radius: 50%; width: 24px; height: 24px; display: inline-grid; place-items: center; }
+
+@media (max-width: 420px) { h1 small { display: none; } }
+.legend { color: var(--muted); font-size: .8rem; line-height: 1.45; padding: 12px 4px 0; max-width: 62ch; }
+
+/* bottom mark picker */
+.picker {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: var(--bg);
+  border-top: 1px solid var(--line);
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 0px)); padding-top: 8px;
+}
+.picker .wrap { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.picker button { display: grid; gap: 2px; justify-items: center; padding: 6px 2px; min-height: 52px; font-size: .68rem; color: var(--muted); }
+.picker button .m { font-size: 1.25rem; }
+.picker button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--ink); background: var(--head); }
+
+/* panels */
+.overlay { position: fixed; inset: 0; z-index: 20; background: color-mix(in srgb, var(--ink) 45%, transparent); display: grid; align-items: end; justify-items: center; }
+.panel {
+  background: var(--sheet); width: 100%; max-width: 560px; max-height: 88%; overflow: auto;
+  border-radius: 18px 18px 0 0; padding: 18px max(16px, env(safe-area-inset-left, 0px)) max(18px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  -webkit-user-select: text; user-select: text;
+}
+.panel h2 { font-family: var(--font-display); font-weight: 800; font-size: 1.2rem; margin: 0 0 6px; text-wrap: balance; }
+.panel h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 18px 0 6px; }
+.panel p { margin: 0 0 10px; line-height: 1.5; color: var(--muted); max-width: 62ch; }
+.panel p b { color: var(--ink); }
+textarea, input[type=text] {
+  width: 100%; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 10px; padding: 10px; resize: vertical;
+}
+textarea { min-height: 7.5em; line-height: 1.45; }
+.players { display: grid; gap: 6px; }
+.players .prow { display: flex; gap: 6px; }
+.players .prow input { flex: 1; min-width: 0; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 16px; }
+.hint { font-size: .8rem; color: var(--muted); }
+.toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 30;
+  bottom: calc(max(10px, env(safe-area-inset-bottom, 0px)) + 78px);
+  background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: .85rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: up .18s ease-out; }
+  @keyframes up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+}
+</style>
+</head>
+<body>
+<header class="bar" id="bar">
+  <div class="wrap bar-row">
+    <h1>Taccuino <small id="gameinfo"></small></h1>
+    <button class="icon" id="btnFull" aria-label="Schermo intero" title="Schermo intero">
+      <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+    </button>
+    <button class="icon" id="btnSettings" aria-label="Nomi e giocatori" title="Nomi e giocatori">
+      <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    </button>
+    <button class="primary" id="btnNew">Nuova partita</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="sheet">
+    <table id="grid"></table>
+  </div>
+  <p class="legend">Scegli un segno in basso e tocca le caselle. Tocca di nuovo una casella con lo stesso segno per cancellarla. Tocca il nome di una carta per sottolinearla come sospetto (●) o tirarla via a mano. Una carta che qualcuno ha (✓) si barra da sola; una carta che nessuno ha si evidenzia come possibile soluzione.</p>
+  <p class="legend"><a href="#" id="lnkHome" style="color:var(--accent)">Come metterlo nella schermata Home</a></p>
+</main>
+
+<nav class="picker" aria-label="Segno da mettere">
+  <div class="wrap" id="picker"></div>
+</nav>
+
+<div class="overlay" id="ovNew" hidden>
+  <div class="panel" role="dialog" aria-labelledby="newT">
+    <h2 id="newT">Nuova partita?</h2>
+    <p>Cancella tutti i segni del taccuino. Nomi delle carte e giocatori restano come sono.</p>
+    <div class="actions">
+      <button data-close>Annulla</button>
+      <button class="primary" id="confirmNew">Cancella e ricomincia</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovSettings" hidden>
+  <div class="panel" role="dialog" aria-labelledby="setT">
+    <h2 id="setT">Nomi e giocatori</h2>
+    <p>Un nome per riga. Valgono per le prossime partite e restano salvati su questo telefono.</p>
+    <h3>Giocatori (colonne)</h3>
+    <div class="players" id="playersEd"></div>
+    <div class="actions" style="justify-content:flex-start;margin-top:8px">
+      <button id="addPlayer">Aggiungi giocatore</button>
+    </div>
+    <h3>Personaggi</h3>
+    <textarea id="edSus" rows="6"></textarea>
+    <h3>Armi</h3>
+    <textarea id="edWea" rows="6"></textarea>
+    <h3>Stanze</h3>
+    <textarea id="edRoo" rows="9"></textarea>
+    <p class="hint" style="margin-top:10px">Se cambi i nomi, i segni delle carte rinominate si azzerano.</p>
+    <div class="actions">
+      <button id="resetNames">Ripristina classici</button>
+      <button data-close>Annulla</button>
+      <button class="primary" id="saveSettings">Salva</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovHome" hidden>
+  <div class="panel" role="dialog" aria-labelledby="homeT">
+    <h2 id="homeT">Tienilo sempre a portata di mano</h2>
+    <h3>iPhone (Safari)</h3>
+    <p>Apri il link in <b>Safari</b>, tocca <b>Condividi</b> (il quadrato con la freccia) e poi <b>Aggiungi alla schermata Home</b>. Su iPhone il pulsante schermo intero non esiste: è Safari che non lo permette alle pagine web.</p>
+    <h3>Android (Chrome)</h3>
+    <p>Menu <b>⋮</b> e poi <b>Aggiungi a schermata Home</b>. In partita puoi usare il pulsante schermo intero in alto.</p>
+    <p>I segni restano salvati su questo telefono, anche se chiudi la pagina.</p>
+    <div class="actions"><button class="primary" data-close>Ok</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function () {
+  const DEFAULTS = {
+    sus: ["Miss Scarlett", "Colonnello Mustard", "Signora White", "Reverendo Green", "Signora Peacock", "Professor Plum"],
+    wea: ["Candeliere", "Pugnale", "Tubo di piombo", "Rivoltella", "Corda", "Chiave inglese"],
+    roo: ["Cucina", "Sala da ballo", "Serra", "Sala da pranzo", "Sala da biliardo", "Biblioteca", "Salotto", "Ingresso", "Studio"],
+    players: ["Io", "G2", "G3", "G4"]
+  };
+  const CATS = [["sus", "Chi", "Personaggi"], ["wea", "Con cosa", "Armi"], ["roo", "Dove", "Stanze"]];
+  const MARKS = {
+    yes:   { sym: "✓", label: "Ha" },
+    no:    { sym: "✗", label: "Non ha" },
+    maybe: { sym: "?", label: "Forse" },
+    n1:    { sym: "1", label: "Nota 1" },
+    n2:    { sym: "2", label: "Nota 2" }
+  };
+  const KEY = "taccuino-cluedo-v1";
+
+  let state = load() || fresh();
+  let tool = state.tool || "no";
+
+  function fresh() {
+    return { lists: JSON.parse(JSON.stringify({ sus: DEFAULTS.sus, wea: DEFAULTS.wea, roo: DEFAULTS.roo })),
+             players: DEFAULTS.players.slice(), marks: {}, rows: {}, game: 1, tool: "no" };
+  }
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(KEY)); return s && s.lists ? s : null; } catch (e) { return null; }
+  }
+  function save() {
+    state.tool = tool;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  }
+  const cardId = (cat, name) => cat + ":" + name;
+
+  // ---------- grid ----------
+  const grid = document.getElementById("grid");
+  function render() {
+    const P = state.players;
+    const pcol = P.length > 5 ? 38 : 44;
+    grid.style.setProperty("--pcol", pcol + "px");
+    let h = '<colgroup><col class="name">' + P.map(() => '<col class="p">').join("") + "</colgroup>";
+    h += "<thead><tr><th>Carta</th>" + P.map(p => "<th title=\"" + esc(p) + "\">" + esc(p) + "</th>").join("") + "</tr></thead><tbody>";
+    for (const [cat, q, label] of CATS) {
+      h += '<tr class="cat"><td colspan="' + (P.length + 1) + '">' + label + " <span>· " + q + "</span></td></tr>";
+      for (const name of state.lists[cat]) {
+        const id = cardId(cat, name);
+        h += '<tr class="card" data-id="' + esc(id) + '"><td class="n">' + esc(name) + "</td>";
+        P.forEach((_, i) => { h += '<td class="c" data-p="' + i + '"></td>'; });
+        h += "</tr>";
+      }
+    }
+    grid.innerHTML = h + "</tbody>";
+    grid.querySelectorAll("tr.card").forEach(paintRow);
+    document.getElementById("gameinfo").textContent = "partita " + state.game;
+  }
+  function paintRow(tr) {
+    const id = tr.dataset.id, m = state.marks[id] || {};
+    let anyYes = false, allNo = state.players.length > 0;
+    tr.querySelectorAll("td.c").forEach(td => {
+      const v = m[td.dataset.p];
+      td.innerHTML = v ? '<span class="m ' + v + '">' + MARKS[v].sym + "</span>" : "";
+      td.setAttribute("aria-label", state.players[td.dataset.p] + ": " + (v ? MARKS[v].label : "vuoto"));
+      if (v === "yes") anyYes = true;
+      if (v !== "no") allNo = false;
+    });
+    const r = state.rows[id];
+    tr.classList.toggle("out", anyYes || r === "out");
+    tr.classList.toggle("solved", allNo && !anyYes);
+    tr.classList.toggle("sus", r === "sus" && !anyYes);
+  }
+  grid.addEventListener("click", e => {
+    const td = e.target.closest("td"); if (!td) return;
+    const tr = td.closest("tr.card"); if (!tr) return;
+    const id = tr.dataset.id;
+    wake();
+    if (td.classList.contains("c")) {
+      const m = state.marks[id] || (state.marks[id] = {});
+      const p = td.dataset.p;
+      if (tool === "erase" || m[p] === tool) delete m[p]; else m[p] = tool;
+      if (navigator.vibrate) try { navigator.vibrate(8); } catch (x) {}
+    } else {
+      const cur = state.rows[id];
+      state.rows[id] = cur === undefined ? "sus" : cur === "sus" ? "out" : undefined;
+      if (state.rows[id] === undefined) delete state.rows[id];
+    }
+    paintRow(tr); save();
+  });
+
+  // ---------- picker ----------
+  const picker = document.getElementById("picker");
+  function renderPicker() {
+    const items = Object.entries(MARKS).map(([k, v]) => [k, '<span class="m ' + k + '">' + v.sym + "</span>", v.label]);
+    items.push(["erase", '<span class="m">⌫</span>', "Cancella"]);
+    picker.innerHTML = items.map(([k, s, l]) => '<button data-tool="' + k + '" aria-pressed="' + (tool === k) + '">' + s + "<span>" + l + "</span></button>").join("");
+  }
+  picker.addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    tool = b.dataset.tool; renderPicker(); save();
+  });
+
+  // ---------- overlays ----------
+  function open(id) { document.getElementById(id).hidden = false; }
+  function closeAll() { document.querySelectorAll(".overlay").forEach(o => o.hidden = true); }
+  document.querySelectorAll(".overlay").forEach(o => o.addEventListener("click", e => {
+    if (e.target === o || e.target.closest("[data-close]")) closeAll();
+  }));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeAll(); });
+
+  document.getElementById("btnNew").onclick = () => open("ovNew");
+  document.getElementById("confirmNew").onclick = () => {
+    state.marks = {}; state.rows = {}; state.game += 1; save(); render(); closeAll(); toast("Taccuino pulito. Buona partita!");
+  };
+  document.getElementById("lnkHome").onclick = e => { e.preventDefault(); open("ovHome"); };
+
+  // settings
+  const playersEd = document.getElementById("playersEd");
+  function playerRow(v, i) {
+    return '<div class="prow"><input type="text" id="pl' + i + '" maxlength="12" value="' + esc(v) + '" aria-label="Giocatore ' + (i + 1) + '">' +
+      '<button class="icon" data-del="' + i + '" aria-label="Togli giocatore"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>';
+  }
+  function fillPlayers(list) { playersEd.innerHTML = list.map(playerRow).join(""); }
+  function readPlayers() { return [...playersEd.querySelectorAll("input")].map(i => i.value.trim()).filter(Boolean); }
+  playersEd.addEventListener("click", e => {
+    const b = e.target.closest("[data-del]"); if (!b) return;
+    const l = [...playersEd.querySelectorAll("input")].map(i => i.value);
+    if (l.length <= 1) return;
+    l.splice(+b.dataset.del, 1); fillPlayers(l);
+  });
+  document.getElementById("addPlayer").onclick = () => {
+    const l = [...playersEd.querySelectorAll("input")].map(i => i.value);
+    if (l.length >= 6) { toast("Massimo 6 giocatori"); return; }
+    l.push("G" + (l.length + 1)); fillPlayers(l);
+  };
+  function fillSettings(lists, players) {
+    document.getElementById("edSus").value = lists.sus.join("\n");
+    document.getElementById("edWea").value = lists.wea.join("\n");
+    document.getElementById("edRoo").value = lists.roo.join("\n");
+    fillPlayers(players);
+  }
+  document.getElementById("btnSettings").onclick = () => { fillSettings(state.lists, state.players); open("ovSettings"); };
+  document.getElementById("resetNames").onclick = () => fillSettings(DEFAULTS, readPlayers().length ? readPlayers() : DEFAULTS.players);
+  const lines = id => [...new Set(document.getElementById(id).value.split("\n").map(s => s.trim()).filter(Boolean))];
+  document.getElementById("saveSettings").onclick = () => {
+    const lists = { sus: lines("edSus"), wea: lines("edWea"), roo: lines("edRoo") };
+    const players = readPlayers();
+    if (!lists.sus.length || !lists.wea.length || !lists.roo.length) { toast("Ogni lista ha bisogno di almeno un nome"); return; }
+    if (!players.length) { toast("Serve almeno un giocatore"); return; }
+    // keep marks only for cards that still exist and players that still exist by position
+    const keep = new Set(); CATS.forEach(([c]) => lists[c].forEach(n => keep.add(cardId(c, n))));
+    for (const k of Object.keys(state.marks)) {
+      if (!keep.has(k)) { delete state.marks[k]; continue; }
+      for (const p of Object.keys(state.marks[k])) if (+p >= players.length) delete state.marks[k][p];
+    }
+    for (const k of Object.keys(state.rows)) if (!keep.has(k)) delete state.rows[k];
+    state.lists = lists; state.players = players; save(); render(); closeAll(); toast("Salvato");
+  };
+
+  // ---------- fullscreen ----------
+  const btnFull = document.getElementById("btnFull");
+  const de = document.documentElement;
+  const canFull = !!(de.requestFullscreen || de.webkitRequestFullscreen) && (document.fullscreenEnabled !== false);
+  btnFull.onclick = async () => {
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      } else if (canFull) {
+        await (de.requestFullscreen || de.webkitRequestFullscreen).call(de);
+      } else { open("ovHome"); }
+    } catch (e) { open("ovHome"); }
+  };
+
+  // keep screen on during play (optional, ignored where unsupported)
+  let lock = null;
+  async function wake() {
+    if (lock || !("wakeLock" in navigator)) return;
+    try { lock = await navigator.wakeLock.request("screen"); lock.addEventListener("release", () => lock = null); } catch (e) {}
+  }
+
+  // ---------- utils ----------
+  let tt;
+  function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.hidden = false; clearTimeout(tt); tt = setTimeout(() => t.hidden = true, 1800); }
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+  function barHeight() { grid.style.setProperty("--barh", document.getElementById("bar").offsetHeight + "px"); }
+
+  render(); renderPicker(); barHeight();
+  window.addEventListener("resize", barHeight);
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>

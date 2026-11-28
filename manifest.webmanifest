@@ -1,0 +1,30 @@
+{
+  "name": "Taccuino del Detective",
+  "short_name": "Taccuino",
+  "lang": "it",
+  "description": "Taccuino per segnare gli indizi a Cluedo.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e9eef0",
+  "theme_color": "#1f6f78",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
